@@ -1,8 +1,6 @@
-# Slack Markdown PoC
+# Slack Markdown
 
-A single-user experiment: can a message shortcut replace a normal Slack message with native text/image/text blocks, without creating a new message?
-
-**Use a disposable test workspace and messages.** Both shortcuts overwrite the selected message if Slack accepts the update. No source preservation, Markdown parser, bot-post fallback, database or multi-user OAuth is implemented.
+Render a Markdown code block in your own Slack message, in place. Single-user prototype using native Block Kit and Socket Mode. No source storage, database or replacement messages.
 
 ## Setup
 
@@ -19,24 +17,21 @@ A single-user experiment: can a message shortcut replace a normal Slack message 
 
    Wait for the startup log confirming the user and bot tokens belong to the same workspace and the Socket Mode connection is established. No public endpoint is needed.
 
-## Experiment
+## Usage
 
-In a test channel (invite the app with `/invite @Markdown PoC` if needed), send two ordinary messages yourself, for example "PoC mixed blocks" and "PoC rich text control". Optionally add a reaction and a thread reply to the first message and copy its message link.
+1. Create one Slack code block in the normal message editor and paste Markdown into it. Send it (channel or thread reply).
+2. Open the message's More actions menu and select **Render Markdown** (or **Render Markdown (PoC)** if using the original app manifest).
+3. The app parses the code block and updates the same message using the configured user token. The result uses native rich text and separate image/table/divider blocks. Headings are bold rich text, not size-specific headings. Images need public HTTP(S) URLs. Slack retrieves images; the app does not download them.
 
-- On the first message, choose **More actions → Render Markdown (PoC)**. This sends rich text, an image, then rich text to `chat.update`, using the user token and original channel/timestamp. The content is deliberately hardcoded.
-- On the second message, choose **More actions → Rich text control**. This sends only a rich_text block to the same API.
-- Check the ephemeral feedback and container logs. On success, verify the original message link, author, reaction and thread reply are unchanged; for the mixed test, verify the image is visible between the two text blocks.
+Supported: paragraphs, headings, emphasis, bold, strikethrough, inline code, links, images between or within paragraphs, code fences, simple/nested lists, paragraph quotes, tables and dividers. Some complex nested structures (including images inside lists/quotes/tables and linked images) are rejected rather than silently discarded. Relative links are rejected. Unsupported or invalid input leaves the original message unchanged. HTML is treated as literal text. Markdown task lists are ordinary lists with literal checkbox markers.
 
-| Mixed test | Control | Interpretation |
-| --- | --- | --- |
-| Success, image visible | Success | In-place rendering is viable for this tested message type. |
-| block_mismatch | Success | Slack rejects changing the original block types; a separate app-authored message may be needed. |
-| Other API error | Any | Inspect the Slack error code and configuration before concluding. |
-| Success, image absent | Any | API acceptance alone does not establish client rendering. |
+Only a single non-empty code block is accepted. Already-rendered messages with other block types or attached files are rejected. No Markdown copy or undo functionality is provided; use Slack's normal editor after rendering. Test with disposable messages first.
 
-Try a thread reply separately if the channel test works. To test a different publicly accessible PNG/JPEG/GIF, set `POC_IMAGE_URL` in .env.
+### Upgrading from the PoC
 
-Only the user associated with the configured user token can invoke updates, and only on their own ordinary messages in the configured workspace. The app logs block types, message identifiers and result codes, not message content or credentials. It acknowledges shortcuts before the API call, and never posts a replacement message or deletes anything.
+Run `git pull --ff-only` and `docker compose up --build`. Existing tokens and callback ID still work. Optionally replace the app manifest in Slack's administration UI with the updated manifest to rename the shortcut and remove the obsolete Rich text control. The old control now does nothing except return an explanatory private message. No new scopes are required.
+
+Only the configured user can update their own ordinary messages in the configured workspace. The app logs block types, message identifiers and result codes, not content or credentials. It acknowledges shortcuts before making API calls and never posts a replacement or deletes messages.
 
 ## Local tests
 
@@ -44,7 +39,7 @@ Only the user associated with the configured user token can invoke updates, and 
 python -m unittest -v
 ```
 
-The unit tests require only Python 3.12+ (no Slack credentials or dependencies). They cover target selection, ownership/workspace checks and block construction; they do not exercise Slack. To run the live app without Docker, install `requirements.txt`, export the environment variables from .env securely, and run `python app.py`.
+Install the dependencies with `pip install -r requirements.txt` first. Tests require no Slack credentials. They cover target selection, ownership/workspace checks and block construction; they do not exercise Slack. To run the live app without Docker, install `requirements.txt`, export the environment variables from .env securely, and run `python app.py`.
 
 ## References
 

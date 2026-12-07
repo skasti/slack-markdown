@@ -1,7 +1,7 @@
 {
   "display_information": {
     "name": "Markdown PoC",
-    "description": "Test in-place Block Kit rendering on your own Slack messages."
+    "description": "Render Markdown in your own Slack messages."
   },
   "features": {
     "bot_user": {
@@ -10,16 +10,10 @@
     },
     "shortcuts": [
       {
-        "name": "Render Markdown (PoC)",
+        "name": "Render Markdown",
         "type": "message",
         "callback_id": "render_markdown_poc",
-        "description": "Overwrite your test message with text, image and text."
-      },
-      {
-        "name": "Rich text control",
-        "type": "message",
-        "callback_id": "rich_text_control",
-        "description": "Overwrite your test message with a rich-text-only block."
+        "description": "Render a Markdown code block in your own message."
       }
     ]
   },

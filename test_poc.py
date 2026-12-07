@@ -1,7 +1,18 @@
 import copy
 import unittest
 
-from poc import CONTROL, MIXED, DEFAULT_IMAGE_URL, build_update
+from poc import CONTROL, MIXED, build_update
+
+URL = "https://raw.githubusercontent.com/skasti/grbl-commander/60b647eeb7fecb0f4e35241db3429fb1b1974fbd/91/dro-disconnected/1024x720.png"
+EXAMPLE = (
+    "\nCompared with " + "\x60pr-assets/main/\x60" + ". Informational review images; no approval gate.\n\n"
+    "### dro-disconnected — new, test-modified\n\n"
+    "![dro-disconnected 1024x720](" + URL + ")\n"
+)
+
+
+def code_block(source):
+    return {"type": "rich_text_preformatted", "elements": [{"type": "text", "text": source}]}
 
 
 class TestExperiment(unittest.TestCase):
@@ -10,23 +21,34 @@ class TestExperiment(unittest.TestCase):
             "type": "message_action", "callback_id": MIXED,
             "team": {"id": "T1"}, "user": {"id": "U1"},
             "channel": {"id": "C1"},
-            "message": {"type": "message", "user": "U1", "ts": "123.456", "text": "test"},
+            "message": {"type": "message", "user": "U1", "ts": "123.456",
+                        "text": "ignored", "blocks": [
+                            {"type": "rich_text", "elements": [code_block(EXAMPLE)]}
+                        ]},
         }
 
     def build(self):
         return build_update(self.payload, "U1", "T1")
 
-    def test_mixed_preserves_target_and_does_not_mutate_payload(self):
+    def test_review_example_preserves_target_and_payload(self):
         original = copy.deepcopy(self.payload)
         result = self.build()
         self.assertEqual(("C1", "123.456"), (result["channel"], result["ts"]))
-        self.assertEqual(["rich_text", "image", "rich_text"], [b["type"] for b in result["blocks"]])
-        self.assertEqual(DEFAULT_IMAGE_URL, result["blocks"][1]["image_url"])
+        blocks = result["blocks"]
+        self.assertEqual(["rich_text", "rich_text", "image"], [b["type"] for b in blocks])
+        inline = blocks[0]["elements"][0]["elements"]
+        self.assertEqual({"type": "text", "text": "pr-assets/main/", "style": {"code": True}}, inline[1])
+        heading = blocks[1]["elements"][0]["elements"][0]
+        self.assertEqual({"bold": True}, heading["style"])
+        self.assertEqual("dro-disconnected — new, test-modified", heading["text"])
+        self.assertEqual(URL, blocks[2]["image_url"])
+        self.assertEqual("dro-disconnected 1024x720", blocks[2]["alt_text"])
         self.assertEqual(original, self.payload)
 
-    def test_control_only_rich_text(self):
+    def test_legacy_control_no_longer_writes(self):
         self.payload["callback_id"] = CONTROL
-        self.assertEqual(["rich_text"], [b["type"] for b in self.build()["blocks"]])
+        with self.assertRaises(ValueError):
+            self.build()
 
     def test_other_actor(self):
         self.payload["user"]["id"] = "U2"
@@ -61,6 +83,32 @@ class TestExperiment(unittest.TestCase):
     def test_thread_reply_uses_own_timestamp(self):
         self.payload["message"]["thread_ts"] = "111.222"
         self.assertEqual("123.456", self.build()["ts"])
+
+    def test_reject_already_rendered(self):
+        self.payload["message"]["blocks"] = self.build()["blocks"]
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_multiple_code_blocks(self):
+        self.payload["message"]["blocks"][0]["elements"].append(code_block("more"))
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_text_outside_code(self):
+        self.payload["message"]["blocks"][0]["elements"].append(
+            {"type": "rich_text_section", "elements": [{"type": "text", "text": "extra"}]})
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_reject_attachments(self):
+        self.payload["message"]["files"] = [{"id": "F1"}]
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_legacy_text_only_payload(self):
+        del self.payload["message"]["blocks"]
+        self.payload["message"]["text"] = "\x60"*3 + "\n**Bold** &amp; &lt;tag&gt;\n" + "\x60"*3
+        self.assertIn("Bold &amp; &lt;tag&gt;", self.build()["text"])
 
 
 if __name__ == "__main__":

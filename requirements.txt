@@ -1,1 +1,2 @@
 slack-bolt==1.30.0
+markdown-it-py==4.2.0

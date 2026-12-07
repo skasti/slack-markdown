@@ -7,7 +7,7 @@ from slack_bolt.adapter.socket_mode import SocketModeHandler
 from slack_sdk import WebClient
 from slack_sdk.errors import SlackApiError
 
-from poc import CONTROL, MIXED, DEFAULT_IMAGE_URL, build_update
+from poc import CONTROL, MIXED, build_update
 
 log = logging.getLogger("markdown-poc")
 
@@ -24,7 +24,6 @@ def main():
     app_token = required_token("SLACK_APP_TOKEN", "xapp-")
     bot_token = required_token("SLACK_BOT_TOKEN", "xoxb-")
     user_token = required_token("SLACK_USER_TOKEN", "xoxp-")
-    image_url = os.getenv("POC_IMAGE_URL") or DEFAULT_IMAGE_URL
 
     user_client = WebClient(token=user_token)
     bot_client = WebClient(token=bot_token)
@@ -51,10 +50,15 @@ def main():
     def run_experiment(ack, shortcut, respond):
         ack()
         try:
-            update = build_update(shortcut, user_id, team_id, image_url)
+            update = build_update(shortcut, user_id, team_id)
         except ValueError as error:
             log.info("Rejected shortcut: %s", error)
             feedback(respond, str(error))
+            return
+
+        except Exception as error:
+            log.warning("Markdown conversion failed (%s)", type(error).__name__)
+            feedback(respond, "Markdown conversion failed. Original message unchanged.")
             return
 
         original_types = [b.get("type") for b in shortcut["message"].get("blocks", [])]
@@ -77,7 +81,7 @@ def main():
         returned_types = [b.get("type") for b in returned.get("blocks", [])]
         log.info("chat.update accepted channel=%s ts=%s author=%s blocks=%s",
                  result.get("channel"), result.get("ts"), returned.get("user"), returned_types)
-        feedback(respond, "Slack accepted chat.update. Verify the original message and its rendering.")
+        feedback(respond, "Markdown rendered.")
 
     log.info("User and bot authenticated in the same workspace. Starting Socket Mode.")
     SocketModeHandler(app, app_token).start()
