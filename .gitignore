@@ -4,3 +4,9 @@
 __pycache__/
 *.pyc
 .venv/
+
+.slack/apps.json
+.slack/apps.dev.json
+.slack/credentials.json
+.slack/logs/
+node_modules/

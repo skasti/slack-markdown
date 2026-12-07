@@ -1,49 +1,51 @@
 # Slack Markdown
 
-Render a Markdown code block in your own Slack message, in place. Single-user prototype using native Block Kit and Socket Mode. No source storage, database or replacement messages.
+A Slack-hosted workflow that turns standard Markdown into native Block Kit and publishes a single message following explicit form submission. No server to operate, database, stored Markdown or individual OAuth tokens. The old Python Socket Mode proof of concept is preserved under [legacy/python](legacy/python/README.md), and is not used by the workflow.
 
-## Setup
+## Setup (developer sandbox)
 
-1. Clone this repository.
-2. Open https://api.slack.com/apps, select **Create New App → From an app manifest**, select your test workspace, paste the contents of `manifest.json` (JSON) and create the app.
-3. Under **OAuth & Permissions**, install the app into the workspace as the user who will perform the test. Copy both the Bot User OAuth Token (`xoxb-`) and User OAuth Token (`xoxp-`).
-4. Under **Basic Information → App-Level Tokens**, generate an app-level token with the `connections:write` scope (`xapp-`).
-5. Copy `.env.example` to `.env` and fill in the three tokens locally. Never commit or share them. If your workspace requires admin approval, obtain it first.
-6. Run:
+1. Install the [Slack CLI](https://docs.slack.dev/tools/slack-cli/) and [Deno](https://docs.slack.dev/tools/deno-slack-sdk/guides/installing-deno/).
+2. Clone this repository (or pull the latest main). Run the following in the repository root:
 
    ```sh
-   docker compose up --build
+   slack login
+   deno task check
+   deno task test
+   slack deploy
    ```
 
-   Wait for the startup log confirming the user and bot tokens belong to the same workspace and the Socket Mode connection is established. No public endpoint is needed.
+   Complete the CLI authorization in your developer sandbox and select that workspace when prompted. Use the deployed app, not an older local Socket Mode app. No manual creation at api.slack.com/apps or .env is needed.
 
-## Usage
+3. Create a link trigger for the deployed app (select the deployed app if prompted):
 
-1. Create one Slack code block in the normal message editor and paste Markdown into it. Send it (channel or thread reply).
-2. Open the message's More actions menu and select **Render Markdown** (or **Render Markdown (PoC)** if using the original app manifest).
-3. The app parses the code block and updates the same message using the configured user token. The result uses native rich text and separate image/table/divider blocks. Headings are bold rich text, not size-specific headings. Images need public HTTP(S) URLs. Slack retrieves images; the app does not download them.
+   ```sh
+   slack trigger create --trigger-def triggers/compose_markdown.ts
+   ```
 
-Supported: paragraphs, headings, emphasis, bold, strikethrough, inline code, links, images between or within paragraphs, code fences, simple/nested lists, paragraph quotes, tables and dividers. Some complex nested structures (including images inside lists/quotes/tables and linked images) are rejected rather than silently discarded. Relative links are rejected. Unsupported or invalid input leaves the original message unchanged. HTML is treated as literal text. Markdown task lists are ordinary lists with literal checkbox markers.
+   Copy the shortcut URL printed by the CLI into a test channel or add it as a channel bookmark. Clicking it opens the form. Slack also supports discovering link-trigger workflows via the slash/shortcut menu; type `/` and look for **Slack Markdown**. This is a workflow shortcut, not a reserved traditional slash command. Availability depends on trigger access and Slack client behavior.
 
-Only a single non-empty code block is accepted. Slack can represent automatically recognized URLs as link elements even inside code blocks; their displayed text (or URL when no display text is provided) is included in the Markdown source. Already-rendered messages with other block types or attached files are rejected. No Markdown copy or undo functionality is provided; use Slack's normal editor after rendering. Test with disposable messages first.
+4. Select the target channel (prefilled if available), paste raw Markdown without outer code fences, and click **Send**. Check the app has access to the selected channel; invite it to a private test channel if necessary. Use `slack trigger access --help` and the Slack UI to grant other sandbox members access if needed.
 
-### Upgrading from the PoC
+For local debugging, `slack run` uses a separate development app and needs its own trigger; stop it and deploy for genuine Slack-hosted execution. Do not test sensitive messages until the employer has approved the app and its processing.
 
-Run `git pull --ff-only` and `docker compose up --build`. Existing tokens and callback ID still work. Optionally replace the app manifest in Slack's administration UI with the updated manifest to rename the shortcut and remove the obsolete Rich text control. The old control now does nothing except return an explanatory private message. No new scopes are required.
+## Behavior and limits
 
-Only the configured user can update their own ordinary messages in the configured workspace. The app logs block types, message identifiers and result codes, not content or credentials. It acknowledges shortcuts before making API calls and never posts a replacement or deletes messages.
+- Native rich text for paragraphs, bold headings, emphasis, links, inline code, code blocks, lists and quotes; separate image, table and divider blocks. Public HTTP(S) images are fetched by Slack, not by this app. No HTML execution.
+- Images in lists, quotes or tables, linked images, relative links and certain complex structures are rejected rather than silently discarded. Markdown task markers remain literal. One table and at most 50 output blocks per message.
+- The form sets a conservative 3,000-character input limit. No outer code fence is required.
+- Messages are posted by the app; the displayed name is the initiating user's display name plus "via Slack Markdown", with their avatar if available. This does not transfer authorship or guarantee that the invoking user can edit/delete the post. Thread-specific posting is not implemented.
+- The app only requests `commands`, `chat:write`, `chat:write.public` (public channels without bot membership), `chat:write.customize` (display attribution), and `users:read` (the initiating user's display name/avatar). No message-history access, email access or user OAuth tokens. The channel is chosen in a Slack form.
+- No outgoing runtime domains, app-managed content logs or storage. Slack itself handles workflow execution and may retain workflow inputs, logs and messages under its own policies; this is not a guarantee of EEA-only execution or zero retention. Verify these with the employer before production use.
+- npm dependencies are supported in Slack-hosted deployments in beta; verify the actual deploy, not only local execution. The pinned markdown-it dependency is resolved at build/deploy time.
 
-## Local tests
+## Sandbox acceptance tests
 
-```sh
-python -m unittest -v
-```
-
-Install the dependencies with `pip install -r requirements.txt` first. Tests require no Slack credentials. They cover target selection, ownership/workspace checks and block construction; they do not exercise Slack. To run the live app without Docker, install `requirements.txt`, export the environment variables from .env securely, and run `python app.py`.
+Use the GitHub screenshot review Markdown from the previous PoC; verify the inline code, heading and actual image. Also try text after the image, multiple images, a second user, a private channel where the app is invited, and invalid Markdown that must not produce a message. Verify the final sender attribution and editing behavior in Slack. Use the link if the shortcut is not discoverable in the slash menu.
 
 ## References
 
-- [chat.update](https://docs.slack.dev/reference/methods/chat.update/) (including block_mismatch)
-- [Message shortcuts](https://docs.slack.dev/interactivity/implementing-shortcuts/)
-- [Socket Mode](https://docs.slack.dev/tools/bolt-python/concepts/socket-mode/)
-- [Manifest](https://docs.slack.dev/reference/app-manifest/)
+- [Deno SDK](https://docs.slack.dev/tools/deno-slack-sdk/)
+- [Forms](https://docs.slack.dev/tools/deno-slack-sdk/guides/creating-a-form/)
+- [Link triggers](https://docs.slack.dev/tools/deno-slack-sdk/guides/creating-link-triggers/)
+- [Deployment](https://docs.slack.dev/tools/deno-slack-sdk/guides/deploying-to-slack/)
+- [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/)

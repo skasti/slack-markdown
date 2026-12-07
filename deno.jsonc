@@ -1,0 +1,23 @@
+{
+  "imports": {
+    "deno-slack-sdk/": "https://deno.land/x/deno_slack_sdk@2.15.1/",
+    "deno-slack-api/": "https://deno.land/x/deno_slack_api@2.8.0/",
+    "@std/assert": "jsr:@std/assert@1.0.15",
+    "markdown-it": "npm:markdown-it@14.1.0"
+  },
+  "tasks": {
+    "test": "deno test lib/ functions/",
+    "check": "deno check manifest.ts triggers/compose_markdown.ts functions/post_markdown.ts"
+  },
+  "lock": false,
+  "lint": {
+    "exclude": [
+      "legacy"
+    ]
+  },
+  "fmt": {
+    "exclude": [
+      "legacy"
+    ]
+  }
+}
