@@ -25,7 +25,7 @@ Render a Markdown code block in your own Slack message, in place. Single-user pr
 
 Supported: paragraphs, headings, emphasis, bold, strikethrough, inline code, links, images between or within paragraphs, code fences, simple/nested lists, paragraph quotes, tables and dividers. Some complex nested structures (including images inside lists/quotes/tables and linked images) are rejected rather than silently discarded. Relative links are rejected. Unsupported or invalid input leaves the original message unchanged. HTML is treated as literal text. Markdown task lists are ordinary lists with literal checkbox markers.
 
-Only a single non-empty code block is accepted. Already-rendered messages with other block types or attached files are rejected. No Markdown copy or undo functionality is provided; use Slack's normal editor after rendering. Test with disposable messages first.
+Only a single non-empty code block is accepted. Slack can represent automatically recognized URLs as link elements even inside code blocks; their displayed text (or URL when no display text is provided) is included in the Markdown source. Already-rendered messages with other block types or attached files are rejected. No Markdown copy or undo functionality is provided; use Slack's normal editor after rendering. Test with disposable messages first.
 
 ### Upgrading from the PoC
 

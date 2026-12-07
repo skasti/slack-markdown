@@ -7,6 +7,23 @@ MIXED = "render_markdown_poc"
 CONTROL = "rich_text_control"
 
 
+def preformatted_text(parts):
+    """Reconstruct the visible literal source from Slack text and link elements."""
+    chunks = []
+    for part in parts:
+        kind = part.get("type")
+        if kind == "text":
+            value = part.get("text")
+        elif kind == "link":
+            value = part.get("text", part.get("url"))
+        else:
+            raise ValueError("Unsupported content in the Slack code block.")
+        if not isinstance(value, str):
+            raise ValueError("Invalid text or link in the Slack code block.")
+        chunks.append(value)
+    return "".join(chunks)
+
+
 def markdown_source(message):
     """Accept exactly one Slack code block; do not reinterpret already-rendered messages."""
     if message.get("files") or message.get("attachments"):
@@ -20,9 +37,7 @@ def markdown_source(message):
             for element in block.get("elements", []):
                 parts = element.get("elements", [])
                 if element.get("type") == "rich_text_preformatted":
-                    if any(p.get("type") != "text" for p in parts):
-                        raise ValueError("Unsupported content in the Slack code block.")
-                    code.append("".join(p.get("text", "") for p in parts))
+                    code.append(preformatted_text(parts))
                 elif element.get("type") == "rich_text_section" and all(
                     p.get("type") == "text" and not p.get("text", "").strip() for p in parts
                 ):

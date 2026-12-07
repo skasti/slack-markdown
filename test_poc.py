@@ -1,7 +1,7 @@
 import copy
 import unittest
 
-from poc import CONTROL, MIXED, build_update
+from poc import CONTROL, MIXED, build_update, markdown_source
 
 URL = "https://raw.githubusercontent.com/skasti/grbl-commander/60b647eeb7fecb0f4e35241db3429fb1b1974fbd/91/dro-disconnected/1024x720.png"
 EXAMPLE = (
@@ -44,6 +44,34 @@ class TestExperiment(unittest.TestCase):
         self.assertEqual(URL, blocks[2]["image_url"])
         self.assertEqual("dro-disconnected 1024x720", blocks[2]["alt_text"])
         self.assertEqual(original, self.payload)
+
+    def test_review_example_with_autolink_in_code_block(self):
+        before, after = EXAMPLE.split(URL)
+        parts = self.payload["message"]["blocks"][0]["elements"][0]["elements"]
+        parts[:] = [
+            {"type": "text", "text": before},
+            {"type": "link", "url": URL},
+            {"type": "text", "text": after},
+        ]
+        self.assertEqual(EXAMPLE, markdown_source(self.payload["message"]))
+        self.assertEqual(URL, self.build()["blocks"][2]["image_url"])
+
+    def test_link_uses_visible_text_when_present(self):
+        parts = self.payload["message"]["blocks"][0]["elements"][0]["elements"]
+        parts[:] = [{"type": "link", "url": "https://example.com", "text": "literal source"}]
+        self.assertEqual("literal source", markdown_source(self.payload["message"]))
+
+    def test_unknown_code_element_still_rejected(self):
+        parts = self.payload["message"]["blocks"][0]["elements"][0]["elements"]
+        parts.append({"type": "emoji", "name": "smile"})
+        with self.assertRaises(ValueError):
+            self.build()
+
+    def test_link_without_source_rejected(self):
+        parts = self.payload["message"]["blocks"][0]["elements"][0]["elements"]
+        parts.append({"type": "link"})
+        with self.assertRaises(ValueError):
+            self.build()
 
     def test_legacy_control_no_longer_writes(self):
         self.payload["callback_id"] = CONTROL
